@@ -8,7 +8,7 @@ use netless_core::transport::{
     Capability, Family, RunningTransport, StartOptions, Status, Transport, TransportInfo,
 };
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -202,8 +202,19 @@ fn serve(
     client.set_write_timeout(Some(timeout))?;
     socks::read_greeting(&mut client)?;
     socks::write_method_reply(&mut client)?;
-    let target = socks::read_request(&mut client)?;
+    match socks::read_request_kind(&mut client)? {
+        socks::Request::Connect(target) => serve_tcp(client, target, preset, timeout, log),
+        socks::Request::UdpAssociate(_) => serve_udp(client, timeout, log),
+    }
+}
 
+fn serve_tcp(
+    mut client: TcpStream,
+    target: socks::Target,
+    preset: &DpiPreset,
+    timeout: Duration,
+    log: &EventLog,
+) -> Result<()> {
     let addresses: Vec<_> = target
         .to_string()
         .to_socket_addrs()
@@ -250,6 +261,63 @@ fn serve(
     std::io::copy(&mut client, &mut upstream)?;
     let _ = upstream.shutdown(std::net::Shutdown::Write);
     let _ = down.join();
+    Ok(())
+}
+
+fn serve_udp(mut client: TcpStream, timeout: Duration, log: &EventLog) -> Result<()> {
+    let relay = UdpSocket::bind("127.0.0.1:0")?;
+    relay.set_read_timeout(Some(Duration::from_millis(300)))?;
+    socks::write_bind_reply(&mut client, relay.local_addr()?)?;
+    client.set_nonblocking(true)?;
+    let outbound = UdpSocket::bind("0.0.0.0:0")?;
+    outbound.set_read_timeout(Some(timeout))?;
+    let mut buffer = vec![0u8; 65_535];
+    let mut response = vec![0u8; 65_535];
+    loop {
+        let mut probe = [0u8; 1];
+        match client.peek(&mut probe) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+            Err(_) => break,
+        }
+        match relay.recv_from(&mut buffer) {
+            Ok((size, peer)) => {
+                let datagram = match socks::parse_udp_datagram(&buffer[..size]) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        log.push(EventLevel::Warn, "dpi", format!("udp header: {error}"));
+                        continue;
+                    }
+                };
+                let Some(address) = datagram
+                    .target
+                    .to_string()
+                    .to_socket_addrs()
+                    .ok()
+                    .and_then(|mut iter| iter.next())
+                else {
+                    continue;
+                };
+                if outbound.send_to(&datagram.payload, address).is_err() {
+                    continue;
+                }
+                if let Ok((size, source)) = outbound.recv_from(&mut response) {
+                    let target = socks::Target::Ip(source.ip(), source.port());
+                    if let Ok(packet) = socks::encode_udp_datagram(&target, &response[..size]) {
+                        let _ = relay.send_to(&packet, peer);
+                    }
+                }
+            }
+            Err(error)
+                if error.kind() == std::io::ErrorKind::WouldBlock
+                    || error.kind() == std::io::ErrorKind::TimedOut => {}
+            Err(error) => {
+                log.push(EventLevel::Warn, "dpi", format!("udp relay: {error}"));
+                break;
+            }
+        }
+    }
     Ok(())
 }
 

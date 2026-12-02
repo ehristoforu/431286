@@ -30,6 +30,7 @@ data class ServerUser(val name: String, val secret: String)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("netless", Context.MODE_PRIVATE)
 
+
     var language by mutableStateOf(if (prefs.getString("language", "ru") == "en") Language.EN else Language.RU)
         private set
 
@@ -38,6 +39,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var dpiStatus by mutableStateOf("")
     var dpiRunning by mutableStateOf(false)
     private var dpiToken: String? = null
+
+    var connectionMode by mutableStateOf(prefs.getString("connection_mode", "vpn") ?: "vpn")
+    var socksPort by mutableStateOf(prefs.getInt("socks_port", 1081))
+    var vpnMtu by mutableStateOf(prefs.getInt("vpn_mtu", 1500))
+    var vpnDns1 by mutableStateOf(prefs.getString("vpn_dns1", "1.1.1.1") ?: "1.1.1.1")
+    var vpnDns2 by mutableStateOf(prefs.getString("vpn_dns2", "9.9.9.9") ?: "9.9.9.9")
+    var autoStart by mutableStateOf(prefs.getBoolean("auto_start", false))
+    var logs by mutableStateOf(EngineLog.lines.value)
+        private set
 
     var tgSecret by mutableStateOf(prefs.getString("tg_secret", "") ?: "")
     var tgListen by mutableStateOf(prefs.getString("tg_listen", "127.0.0.1:1443") ?: "127.0.0.1:1443")
@@ -71,6 +81,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var users by mutableStateOf(listOf(ServerUser("owner", "")))
         private set
 
+    init {
+        viewModelScope.launch {
+            EngineLog.lines.collect { logs = it }
+        }
+    }
+
     fun updateLanguage(value: Language) {
         language = value
         prefs.edit().putString("language", if (value == Language.RU) "ru" else "en").apply()
@@ -80,6 +96,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         prefs.edit()
             .putString("dpi_preset", dpiPreset)
             .putString("dpi_listen", dpiListen)
+            .putString("connection_mode", connectionMode)
+            .putInt("socks_port", socksPort)
+            .putInt("vpn_mtu", vpnMtu)
+            .putString("vpn_dns1", vpnDns1)
+            .putString("vpn_dns2", vpnDns2)
+            .putBoolean("auto_start", autoStart)
             .putString("tg_secret", tgSecret)
             .putString("tg_listen", tgListen)
             .putString("dns_provider", dnsProvider)

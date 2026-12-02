@@ -5,7 +5,7 @@
 [![CI](https://github.com/netless/netless/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-black)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-stable-black)](Cargo.toml)
-[![Android](https://img.shields.io/badge/android-26%2B-black)](android/)
+[![Android](https://img.shields.io/badge/android-29%2B-black)](android/)
 
 > ### Исследовательский проект
 >
@@ -56,10 +56,11 @@ VPS, пользователи, методы, команды SSH и провер�
 
 | Раздел | Что уже в репозитории | Статус данных |
 |---|---|---|
-| **DPI** | 11 профилей, поиск SNI/Host, план сегментов, локальный SOCKS5-шейпер | Работает на loopback; сырые пакетные трюки — платформенный слой |
+| **DPI** | 11 профилей, поиск SNI/Host, план сегментов, локальный SOCKS5-шейпер | Работает на loopback; VPN-режим через TUN |
 | **TG** | obfuscated2-рукопожатие, AES-256-CTR, разбор пакетов, локальный MTProto-мост | Прямой TCP-карриер работает; WebSocket/Cloudflare — лестница описана |
 | **DNS** | 12 публичных DoH-профилей, DNS wire, локальный UDP→DoH форвардер | Работает |
 | **Wi-Fi** | Модель Clash YAML: прокси, группы, правила, DNS, валидация | Парсер и проверка; исполнение — платформенный адаптер |
+| **VPN** | Системный TUN + hev-socks5-tunnel + локальный SOCKS5, DNS, статистика | Реализовано, нужна проверка на устройстве |
 | **LTE** | TURN/STUN, CSQTT control, OpenFlux envelope, WireGuard/AmneziaWG, room-ссылки, 7 профилей | Валидация профилей; живой карриер требует relay из PUSH |
 | **PUSH** | Профиль VPS, пользователи, ротация ключей, SSH argv, systemd-установщик, lifecycle | SSH-выполнение из приложения; серверный демон — следующий шаг |
 | **UPDATE** | Проверка GitHub Releases, страница релиза, без тихой установки | Работает |
@@ -201,9 +202,11 @@ English. Tabs cover DPI stream shaping, an MTProto bridge, DoH profiles, Clash
 YAML validation, LTE transport profiles, a VPS installer/control plane, and app
 updates.
 
-The repository ships tested building blocks, not a turnkey service. Synthetic
-packet emission, a full Clash runtime, a live LTE relay and the Android VPN data
-path are explicitly tracked in `docs/status.md`. Every profile is validated
+The repository ships tested building blocks. HTTP/SOCKS transport shaping, a
+local MTProto bridge, DoH forwarding, a system VPN (TUN + hev-socks5-tunnel),
+Clash YAML validation, LTE profile validation and the PUSH control plane are
+implemented. Raw packet emission, a full Clash runtime and a live LTE relay are
+explicitly tracked in `docs/status.md`. Every profile is validated
 before use, secrets are redacted in logs, and SSH commands are built from fixed
 tokens rather than interpolated shell strings.
 

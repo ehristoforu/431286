@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "io.netless.app"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
@@ -60,5 +60,6 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.jsch)
     implementation(libs.jzlib)
+    implementation(files("libs/hev-socks5-tunnel.aar"))
     debugImplementation(libs.compose.ui.tooling)
 }

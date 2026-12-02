@@ -6,11 +6,12 @@
 
 use crate::error::{Error, Result};
 use std::io::{Read, Write};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpStream};
 use std::time::Duration;
 
 pub const VERSION: u8 = 5;
 pub const CMD_CONNECT: u8 = 1;
+pub const CMD_UDP_ASSOCIATE: u8 = 3;
 pub const ATYP_IPV4: u8 = 1;
 pub const ATYP_DOMAIN: u8 = 3;
 pub const ATYP_IPV6: u8 = 4;
@@ -75,15 +76,22 @@ pub fn read_greeting<R: Read>(reader: &mut R) -> Result<()> {
     Ok(())
 }
 
-/// Read one CONNECT request (after the method reply has been sent).
-pub fn read_request<R: Read>(reader: &mut R) -> Result<Target> {
+/// A parsed SOCKS5 request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Request {
+    Connect(Target),
+    UdpAssociate(Target),
+}
+
+/// Read one CONNECT or UDP ASSOCIATE request.
+pub fn read_request_kind<R: Read>(reader: &mut R) -> Result<Request> {
     let [version, command, reserved, atyp] = read_exact::<4, _>(reader)?;
     if version != VERSION || reserved != 0 {
         return Err(Error::Protocol("malformed SOCKS5 request".into()));
     }
-    if command != CMD_CONNECT {
+    if command != CMD_CONNECT && command != CMD_UDP_ASSOCIATE {
         return Err(Error::Unsupported(
-            "only SOCKS5 CONNECT is supported".into(),
+            "only SOCKS5 CONNECT and UDP ASSOCIATE are supported".into(),
         ));
     }
 
@@ -113,10 +121,24 @@ pub fn read_request<R: Read>(reader: &mut R) -> Result<Target> {
         _ => return Err(Error::Protocol("unsupported SOCKS5 address type".into())),
     };
 
-    if target.port() == 0 {
+    if target.port() == 0 && command == CMD_CONNECT {
         return Err(Error::Protocol("SOCKS5 port 0".into()));
     }
-    Ok(target)
+    if command == CMD_UDP_ASSOCIATE {
+        Ok(Request::UdpAssociate(target))
+    } else {
+        Ok(Request::Connect(target))
+    }
+}
+
+/// Read one CONNECT request (after the method reply has been sent).
+pub fn read_request<R: Read>(reader: &mut R) -> Result<Target> {
+    match read_request_kind(reader)? {
+        Request::Connect(target) => Ok(target),
+        Request::UdpAssociate(_) => Err(Error::Unsupported(
+            "UDP ASSOCIATE must be handled by the caller".into(),
+        )),
+    }
 }
 
 /// Perform the SOCKS5 greeting and read one CONNECT request.
@@ -141,6 +163,108 @@ pub fn write_method_reply<W: Write>(writer: &mut W) -> Result<()> {
 pub fn write_reply<W: Write>(writer: &mut W, code: u8) -> Result<()> {
     writer.write_all(&[VERSION, code, 0, ATYP_IPV4, 0, 0, 0, 0, 0, 0])?;
     Ok(())
+}
+
+/// Send a reply that carries the UDP relay address (SOCKS5 UDP ASSOCIATE).
+pub fn write_bind_reply<W: Write>(writer: &mut W, addr: SocketAddr) -> Result<()> {
+    let mut out = vec![VERSION, REP_SUCCEEDED, 0];
+    match addr {
+        SocketAddr::V4(v4) => {
+            out.push(ATYP_IPV4);
+            out.extend_from_slice(&v4.ip().octets());
+            out.extend_from_slice(&v4.port().to_be_bytes());
+        }
+        SocketAddr::V6(v6) => {
+            out.push(ATYP_IPV6);
+            out.extend_from_slice(&v6.ip().octets());
+            out.extend_from_slice(&v6.port().to_be_bytes());
+        }
+    }
+    writer.write_all(&out)?;
+    Ok(())
+}
+
+/// One SOCKS5 UDP request datagram: `RSV(2) FRAG(1) ATYP ADDR PORT PAYLOAD`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UdpDatagram {
+    pub target: Target,
+    pub payload: Vec<u8>,
+}
+
+/// Parse a SOCKS5 UDP datagram. Fragmentation is rejected.
+pub fn parse_udp_datagram(data: &[u8]) -> Result<UdpDatagram> {
+    if data.len() < 4 || data[0] != 0 || data[1] != 0 {
+        return Err(Error::Protocol("malformed SOCKS5 UDP header".into()));
+    }
+    if data[2] != 0 {
+        return Err(Error::Unsupported("SOCKS5 UDP fragmentation".into()));
+    }
+    let atyp = data[3];
+    let (target, offset) = match atyp {
+        ATYP_IPV4 => {
+            if data.len() < 10 {
+                return Err(Error::Protocol("short SOCKS5 UDP IPv4".into()));
+            }
+            let ip = Ipv4Addr::new(data[4], data[5], data[6], data[7]);
+            let port = u16::from_be_bytes([data[8], data[9]]);
+            (Target::Ip(IpAddr::V4(ip), port), 10)
+        }
+        ATYP_IPV6 => {
+            if data.len() < 22 {
+                return Err(Error::Protocol("short SOCKS5 UDP IPv6".into()));
+            }
+            let mut octets = [0u8; 16];
+            octets.copy_from_slice(&data[4..20]);
+            let port = u16::from_be_bytes([data[20], data[21]]);
+            (Target::Ip(IpAddr::V6(Ipv6Addr::from(octets)), port), 22)
+        }
+        ATYP_DOMAIN => {
+            if data.len() < 5 {
+                return Err(Error::Protocol("short SOCKS5 UDP domain".into()));
+            }
+            let length = data[4] as usize;
+            if length == 0 || data.len() < 5 + length + 2 {
+                return Err(Error::Protocol("bad SOCKS5 UDP domain".into()));
+            }
+            let name = String::from_utf8(data[5..5 + length].to_vec())
+                .map_err(|_| Error::Protocol("SOCKS5 UDP domain is not UTF-8".into()))?;
+            let port = u16::from_be_bytes([data[5 + length], data[6 + length]]);
+            (Target::Domain(name, port), 7 + length)
+        }
+        _ => return Err(Error::Protocol("unsupported SOCKS5 UDP atyp".into())),
+    };
+    Ok(UdpDatagram {
+        target,
+        payload: data[offset..].to_vec(),
+    })
+}
+
+/// Encode a UDP relay reply datagram with the given source address.
+pub fn encode_udp_datagram(target: &Target, payload: &[u8]) -> Result<Vec<u8>> {
+    let mut out = vec![0, 0, 0];
+    match target {
+        Target::Ip(IpAddr::V4(ip), port) => {
+            out.push(ATYP_IPV4);
+            out.extend_from_slice(&ip.octets());
+            out.extend_from_slice(&port.to_be_bytes());
+        }
+        Target::Ip(IpAddr::V6(ip), port) => {
+            out.push(ATYP_IPV6);
+            out.extend_from_slice(&ip.octets());
+            out.extend_from_slice(&port.to_be_bytes());
+        }
+        Target::Domain(name, port) => {
+            if name.len() > 255 {
+                return Err(Error::Protocol("SOCKS5 domain too long".into()));
+            }
+            out.push(ATYP_DOMAIN);
+            out.push(name.len() as u8);
+            out.extend_from_slice(name.as_bytes());
+            out.extend_from_slice(&port.to_be_bytes());
+        }
+    }
+    out.extend_from_slice(payload);
+    Ok(out)
 }
 
 /// Bidirectional relay with half-close propagation. Returns when both
@@ -210,11 +334,30 @@ mod tests {
 
     #[test]
     fn rejects_non_connect() {
-        let bytes = [5, 1, 0, 5, 2, 0, 1, 1, 2, 3, 4, 0, 80];
+        let bytes = [5, 1, 0, 5, 9, 0, 1, 1, 2, 3, 4, 0, 80];
         assert!(matches!(
             handshake(&mut Cursor::new(bytes)),
             Err(Error::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn parses_udp_associate_and_datagrams() {
+        let bytes = [5, 1, 0, 5, 3, 0, 1, 0, 0, 0, 0, 0, 0];
+        let mut cursor = Cursor::new(bytes);
+        read_greeting(&mut cursor).unwrap();
+        let request = read_request_kind(&mut cursor).unwrap();
+        assert!(matches!(request, Request::UdpAssociate(_)));
+
+        let datagram = [0, 0, 0, 1, 1, 1, 1, 1, 0, 53, 9, 9];
+        let parsed = parse_udp_datagram(&datagram).unwrap();
+        assert_eq!(
+            parsed.target,
+            Target::Ip(IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), 53)
+        );
+        assert_eq!(parsed.payload, [9, 9]);
+        let encoded = encode_udp_datagram(&parsed.target, &parsed.payload).unwrap();
+        assert_eq!(encoded, datagram);
     }
 
     #[test]

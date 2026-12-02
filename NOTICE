@@ -9,3 +9,8 @@ upstream project. See the corresponding LICENSE file inside each example.
 
 This product includes software developed by the Rust project and the Android
 Open Source Project.
+
+The Android VPN data path bundles hev-socks5-tunnel 2.20.0
+(https://github.com/heiher/hev-socks5-tunnel), Copyright (c) 2022 hev,
+licensed under the MIT License. The full text is in
+android/app/libs/HEV_LICENSE.

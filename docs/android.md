@@ -3,7 +3,7 @@
 ## Стек
 
 - Kotlin 2.0, Jetpack Compose, Material 3;
-- minSdk 26, targetSdk 35, JDK 17;
+- minSdk 29 (hev-socks5-tunnel AAR), targetSdk 35, JDK 17;
 - JNI-мост к Rust (`libnetless_jni.so`);
 - JSch для SSH-действий PUSH.
 
@@ -91,7 +91,8 @@ adb install -r netless-preview-<sha>.apk
 
 ## Ограничения
 
-- VPN-слой (`VpnService` + userspace TCP/IP) не реализован. Приложение управляет
-  loopback-сервисами движка, но не перенаправляет весь трафик устройства.
-- Нет foreground service для удержания профилей при сворачивании.
+- VPN использует `VpnService` + `hev-socks5-tunnel` (MIT) + локальный SOCKS5.
+  Собственный процесс исключён из VPN-маршрута, чтобы upstream не зацикливался.
+- Есть foreground service для VPN и SOCKS-режима.
+- Проверка на реальном устройстве обязательна: TUN, DNS и UDP зависят от прошивки.
 - Нет QR-импорта и sharing-интентов.
