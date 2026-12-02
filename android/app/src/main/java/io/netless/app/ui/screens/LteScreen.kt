@@ -73,6 +73,5 @@ fun LteScreen(vm: AppViewModel) {
                 "Starting a profile needs an installed relay and the platform adapter. The app does not connect to third-party relays.",
             ),
         )
-        ResearchFooter()
     }
 }

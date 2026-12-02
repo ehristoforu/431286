@@ -109,18 +109,8 @@ fun SettingsHub(vm: AppViewModel, onOpen: (String) -> Unit) {
             )
         }
 
-        SectionCard(s.t("Транспорты", "Transports")) {
-            SettingsRow("DPI", s.t("Профили и локальный шейпер", "Profiles and local shaper")) { onOpen("dpi") }
-            SettingsRow("Telegram", s.t("MTProto-мост и секрет", "MTProto bridge and secret")) { onOpen("tg") }
-            SettingsRow("DNS", s.t("DoH-провайдеры и форвардер", "DoH providers and forwarder")) { onOpen("dns") }
-            SettingsRow("Wi-Fi", s.t("Clash YAML", "Clash YAML")) { onOpen("wifi") }
-            SettingsRow("LTE", s.t("Мобильные профили", "Mobile profiles")) { onOpen("lte") }
-        }
-
-        SectionCard(s.t("Сервис", "Service")) {
-            SettingsRow(s.t("Серверы", "Servers"), s.t("PUSH, SSH, пользователи", "PUSH, SSH, users")) { onOpen("push") }
+        SectionCard(s.t("Приложение", "Application")) {
             SettingsRow(s.t("Обновления", "Updates"), s.t("Проверка релизов", "Release check")) { onOpen("update") }
-            SettingsRow(s.t("Журнал", "Logs"), s.t("События соединения", "Connection events")) { onOpen("logs") }
         }
         ResearchFooter()
     }

@@ -177,7 +177,6 @@ fun PushScreen(vm: AppViewModel) {
             MonoBlock(vm.installScript(), maxLines = 24)
         }
 
-        ResearchFooter()
     }
 
     if (confirmRemove) {

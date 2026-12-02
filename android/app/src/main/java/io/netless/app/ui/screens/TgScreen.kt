@@ -114,6 +114,5 @@ fun TgScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(s.t("Открыть SOCKS5 в Telegram", "Open SOCKS5 in Telegram")) }
         }
-        ResearchFooter()
     }
 }

@@ -76,6 +76,5 @@ fun DnsScreen(vm: AppViewModel) {
                 ),
             )
         }
-        ResearchFooter()
     }
 }

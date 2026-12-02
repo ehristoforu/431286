@@ -211,35 +211,6 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
 
-        SectionCard(s.t("Дополнительно", "Extras")) {
-            ToggleRow(
-                title = "Telegram MTProto",
-                subtitle = if (vm.tgRunning) "127.0.0.1:" + vm.tgListen.substringAfterLast(':') else s.t("Локальный мост", "Local bridge"),
-                checked = vm.tgRunning,
-                onChange = { vm.toggleTg() },
-            )
-            ToggleRow(
-                title = "DNS over HTTPS",
-                subtitle = if (vm.dnsRunning) vm.dnsProvider else s.t("Локальный DoH", "Local DoH"),
-                checked = vm.dnsRunning,
-                onChange = { vm.toggleDns() },
-            )
-            Notice(
-                s.t(
-                    "VPN направляет трафик устройства через локальный SOCKS5-шейпер. Telegram и DNS запускаются отдельно.",
-                    "VPN routes device traffic through the local SOCKS5 shaper. Telegram and DNS run separately.",
-                ),
-            )
-        }
-
-        if (vm.logs.isNotEmpty()) {
-            SectionCard(s.t("Последние события", "Recent events")) {
-                vm.logs.takeLast(4).forEach { line ->
-                    Text(line, color = PaperMuted, style = MaterialTheme.typography.bodyMedium, fontSize = 12.sp)
-                }
-            }
-        }
-        ResearchFooter()
         Spacer(Modifier.height(80.dp))
     }
 }

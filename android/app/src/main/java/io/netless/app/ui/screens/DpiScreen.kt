@@ -114,10 +114,16 @@ fun DpiScreen(vm: AppViewModel) {
                 onClick = vm::toggleDpi,
             )
             SecondaryAction(s.t("Проверить профиль", "Validate profile")) {
-                val result = NativeEngine.validate(
-                    "dpi.local",
-                    mapOf("preset" to vm.dpiPreset, "listen" to vm.dpiListen),
+                val cfg = mutableMapOf<String, Any?>(
+                    "preset" to vm.dpiPreset,
+                    "listen" to vm.dpiListen,
                 )
+                vm.dpiSplitOffset.toIntOrNull()?.let { cfg["split_offset"] = it }
+                if (vm.dpiRepeats > 0) cfg["repeats"] = vm.dpiRepeats
+                if (vm.dpiSeqOverlap > 0) cfg["seq_overlap"] = vm.dpiSeqOverlap
+                if (vm.dpiFakeTtl > 0) cfg["fake_ttl"] = vm.dpiFakeTtl
+                if (vm.dpiFooling != "none") cfg["fooling"] = vm.dpiFooling
+                val result = NativeEngine.validate("dpi.local", cfg)
                 vm.dpiStatus = if (result.ok) "ok" else "${result.code}: ${result.error}"
             }
         }
@@ -127,6 +133,5 @@ fun DpiScreen(vm: AppViewModel) {
                 "The profile changes the boundaries of the first stream segments. Synthetic packets are marked but not emitted; that is a platform-layer task.",
             ),
         )
-        ResearchFooter()
     }
 }

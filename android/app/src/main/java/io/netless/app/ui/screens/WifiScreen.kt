@@ -51,6 +51,5 @@ fun WifiScreen(vm: AppViewModel) {
                 ),
             )
         }
-        ResearchFooter()
     }
 }

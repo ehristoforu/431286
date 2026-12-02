@@ -157,17 +157,6 @@ fun ProfilesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
             ) { onOpen("lte") }
         }
 
-        SectionCard(s.t("Инфраструктура", "Infrastructure")) {
-            ProfileRow(
-                title = s.t("Серверы и пользователи", "Servers and users"),
-                subtitle = if (vm.server.installed) vm.server.host else s.t("relay не установлен", "no relay installed"),
-            ) { onOpen("push") }
-            ProfileRow(
-                title = s.t("Обновление приложения", "App update"),
-                subtitle = s.t("preview и стабильные релизы", "preview and stable releases"),
-            ) { onOpen("update") }
-        }
-        ResearchFooter()
     }
 }
 

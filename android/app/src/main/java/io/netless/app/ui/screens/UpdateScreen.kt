@@ -80,6 +80,5 @@ fun UpdateScreen(vm: AppViewModel) {
                 "Silent auto-update is disabled. The app does not install an APK by itself.",
             ),
         )
-        ResearchFooter()
     }
 }
