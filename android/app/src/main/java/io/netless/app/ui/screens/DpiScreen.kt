@@ -2,6 +2,7 @@ package io.netless.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,57 @@ fun DpiScreen(vm: AppViewModel) {
                 label = s.t("Локальный адрес", "Local address"),
                 value = vm.dpiListen,
                 onValueChange = { vm.dpiListen = it },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    LabeledField(
+                        label = s.t("Split", "Split"),
+                        value = vm.dpiSplitOffset,
+                        placeholder = s.t("из профиля", "from preset"),
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                        onValueChange = { vm.dpiSplitOffset = it.filter(Char::isDigit) },
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    LabeledField(
+                        label = s.t("Повторы", "Repeats"),
+                        value = if (vm.dpiRepeats == 0) "" else vm.dpiRepeats.toString(),
+                        placeholder = s.t("из профиля", "from preset"),
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                        onValueChange = { vm.dpiRepeats = it.toIntOrNull() ?: 0 },
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    LabeledField(
+                        label = "seqovl",
+                        value = if (vm.dpiSeqOverlap == 0) "" else vm.dpiSeqOverlap.toString(),
+                        placeholder = "0",
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                        onValueChange = { vm.dpiSeqOverlap = it.toIntOrNull() ?: 0 },
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    LabeledField(
+                        label = "TTL",
+                        value = if (vm.dpiFakeTtl == 0) "" else vm.dpiFakeTtl.toString(),
+                        placeholder = "8",
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                        onValueChange = { vm.dpiFakeTtl = it.toIntOrNull() ?: 0 },
+                    )
+                }
+            }
+            Picker(
+                label = s.t("Fooling", "Fooling"),
+                options = listOf(
+                    "none" to "none",
+                    "badseq" to "badseq",
+                    "timestamp" to "timestamp",
+                    "md5sig" to "md5sig",
+                ),
+                selectedId = vm.dpiFooling,
+                onSelect = { vm.dpiFooling = it },
             )
             StatusPill(vm.dpiRunning, vm.dpiStatus)
             PrimaryAction(

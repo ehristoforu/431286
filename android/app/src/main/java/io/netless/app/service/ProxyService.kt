@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import io.netless.app.MainActivity
 import io.netless.app.engine.ConnectionState
+import io.netless.app.engine.DpiConfig
 import io.netless.app.engine.EngineLog
 import io.netless.app.engine.NativeEngine
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,10 +38,7 @@ class ProxyService : Service() {
         val prefs = getSharedPreferences("netless", MODE_PRIVATE)
         val port = prefs.getInt("socks_port", 1081)
         val preset = prefs.getString("dpi_preset", "general") ?: "general"
-        val result = NativeEngine.start(
-            "dpi.local",
-            mapOf("listen" to "127.0.0.1:$port", "preset" to preset),
-        )
+        val result = NativeEngine.start("dpi.local", DpiConfig.fromPrefs(this))
         if (!result.ok || result.token == null) {
             EngineLog.add("SOCKS start failed: ${result.error ?: "unknown"}")
             ConnectionState.update {

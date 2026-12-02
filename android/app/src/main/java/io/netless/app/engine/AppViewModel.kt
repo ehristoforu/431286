@@ -46,6 +46,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var vpnDns1 by mutableStateOf(prefs.getString("vpn_dns1", "1.1.1.1") ?: "1.1.1.1")
     var vpnDns2 by mutableStateOf(prefs.getString("vpn_dns2", "9.9.9.9") ?: "9.9.9.9")
     var autoStart by mutableStateOf(prefs.getBoolean("auto_start", false))
+    var dpiSplitOffset by mutableStateOf(prefs.getString("dpi_split_offset", "") ?: "")
+    var dpiRepeats by mutableStateOf(prefs.getInt("dpi_repeats", 0))
+    var dpiSeqOverlap by mutableStateOf(prefs.getInt("dpi_seq_overlap", 0))
+    var dpiFakeTtl by mutableStateOf(prefs.getInt("dpi_fake_ttl", 0))
+    var dpiFooling by mutableStateOf(prefs.getString("dpi_fooling", "none") ?: "none")
     var logs by mutableStateOf(EngineLog.lines.value)
         private set
 
@@ -81,9 +86,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var users by mutableStateOf(listOf(ServerUser("owner", "")))
         private set
 
+    var importedProfiles by mutableStateOf(loadImported())
+        private set
+    var importStatus by mutableStateOf("")
+
     init {
         viewModelScope.launch {
             EngineLog.lines.collect { logs = it }
+        }
+        if (tgSecret.isBlank()) {
+            tgSecret = randomSecret().take(32)
+            prefs.edit().putString("tg_secret", tgSecret).apply()
         }
     }
 
@@ -102,6 +115,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .putString("vpn_dns1", vpnDns1)
             .putString("vpn_dns2", vpnDns2)
             .putBoolean("auto_start", autoStart)
+            .putString("dpi_split_offset", dpiSplitOffset)
+            .putInt("dpi_repeats", dpiRepeats)
+            .putInt("dpi_seq_overlap", dpiSeqOverlap)
+            .putInt("dpi_fake_ttl", dpiFakeTtl)
+            .putString("dpi_fooling", dpiFooling)
             .putString("tg_secret", tgSecret)
             .putString("tg_listen", tgListen)
             .putString("dns_provider", dnsProvider)
@@ -126,10 +144,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         save()
-        val result = NativeEngine.start(
-            "dpi.local",
-            mapOf("listen" to dpiListen, "preset" to dpiPreset),
+        val config = mutableMapOf<String, Any?>(
+            "listen" to dpiListen,
+            "preset" to dpiPreset,
         )
+        dpiSplitOffset.toIntOrNull()?.let { config["split_offset"] = it }
+        if (dpiRepeats > 0) config["repeats"] = dpiRepeats
+        if (dpiSeqOverlap > 0) config["seq_overlap"] = dpiSeqOverlap
+        if (dpiFakeTtl > 0) config["fake_ttl"] = dpiFakeTtl
+        if (dpiFooling != "none") config["fooling"] = dpiFooling
+        val result = NativeEngine.start("dpi.local", config)
         if (result.ok) {
             dpiToken = result.token
             dpiRunning = true
@@ -241,6 +265,88 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun installScript(): String = NativeEngine.installScript() ?: FALLBACK_SCRIPT
+
+    fun importKey(raw: String) {
+        val result = KeyImporter.parse(raw)
+        if (!result.ok || result.profile == null) {
+            importStatus = result.error ?: "invalid link"
+            return
+        }
+        val profile = result.profile
+        importedProfiles = (importedProfiles.filterNot { it.link == profile.link } + profile)
+        persistImported()
+        importStatus = "ok: ${profile.kind} ${profile.host}:${profile.port}"
+        when (profile.kind) {
+            "tg" -> {
+                tgSecret = profile.password
+                tgListen = "127.0.0.1:${if (profile.port > 0) profile.port else 1443}"
+            }
+            "wdtt", "qwdtt", "csqtt", "openflux", "wireguard" -> {
+                lteServer = profile.host
+                ltePort = profile.port.takeIf { it > 0 }?.toString() ?: ltePort
+                ltePassword = profile.password
+                lteProfile = when (profile.kind) {
+                    "wdtt", "wireguard" -> "wdtt"
+                    "qwdtt" -> "csqtt"
+                    "csqtt" -> "csqtt"
+                    else -> "openflux"
+                }
+            }
+            "turn" -> {
+                lteServer = profile.host
+                ltePort = profile.port.toString()
+                lteProfile = "turn-dtls"
+            }
+        }
+        save()
+    }
+
+    fun useImported(profile: ImportedProfile) {
+        importKey(profile.link)
+    }
+
+    fun removeImported(profile: ImportedProfile) {
+        importedProfiles = importedProfiles.filterNot { it.id == profile.id }
+        persistImported()
+    }
+
+    private fun persistImported() {
+        val array = org.json.JSONArray()
+        importedProfiles.forEach {
+            array.put(
+                org.json.JSONObject()
+                    .put("id", it.id)
+                    .put("kind", it.kind)
+                    .put("name", it.name)
+                    .put("link", it.link)
+                    .put("host", it.host)
+                    .put("port", it.port)
+                    .put("password", it.password)
+                    .put("extra", it.extra),
+            )
+        }
+        prefs.edit().putString("imported_profiles", array.toString()).apply()
+    }
+
+    private fun loadImported(): List<ImportedProfile> {
+        val raw = prefs.getString("imported_profiles", "[]") ?: "[]"
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                ImportedProfile(
+                    id = item.optString("id"),
+                    kind = item.optString("kind"),
+                    name = item.optString("name"),
+                    link = item.optString("link"),
+                    host = item.optString("host"),
+                    port = item.optInt("port"),
+                    password = item.optString("password"),
+                    extra = item.optString("extra"),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
 
     fun addUser(name: String) {
         val clean = name.trim()

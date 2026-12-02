@@ -13,7 +13,17 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-const ALLOWED_KEYS: &[&str] = &["listen", "preset", "read_timeout_ms", "allow_lan"];
+const ALLOWED_KEYS: &[&str] = &[
+    "listen",
+    "preset",
+    "read_timeout_ms",
+    "allow_lan",
+    "split_offset",
+    "repeats",
+    "seq_overlap",
+    "fake_ttl",
+    "fooling",
+];
 
 pub struct DpiTransport;
 
@@ -64,6 +74,57 @@ impl Transport for DpiTransport {
                 "read_timeout_ms".into(),
             )));
         }
+        if let Some(value) = config.get("split_offset") {
+            let value = value.as_u64().ok_or_else(|| {
+                netless_core::ConfigError::WrongType("split_offset".into(), "u16")
+            })?;
+            if value > 16_000 {
+                return Err(Error::Config(netless_core::ConfigError::OutOfRange(
+                    "split_offset".into(),
+                )));
+            }
+        }
+        if let Some(value) = config.get("repeats") {
+            let value = value
+                .as_u64()
+                .ok_or_else(|| netless_core::ConfigError::WrongType("repeats".into(), "u8"))?;
+            if !(1..=32).contains(&value) {
+                return Err(Error::Config(netless_core::ConfigError::OutOfRange(
+                    "repeats".into(),
+                )));
+            }
+        }
+        if let Some(value) = config.get("seq_overlap") {
+            let value = value
+                .as_u64()
+                .ok_or_else(|| netless_core::ConfigError::WrongType("seq_overlap".into(), "u16"))?;
+            if value > 16_000 {
+                return Err(Error::Config(netless_core::ConfigError::OutOfRange(
+                    "seq_overlap".into(),
+                )));
+            }
+        }
+        if let Some(value) = config.get("fake_ttl") {
+            let value = value
+                .as_u64()
+                .ok_or_else(|| netless_core::ConfigError::WrongType("fake_ttl".into(), "u8"))?;
+            if !(1..=255).contains(&value) {
+                return Err(Error::Config(netless_core::ConfigError::OutOfRange(
+                    "fake_ttl".into(),
+                )));
+            }
+        }
+        if let Some(value) = config.get("fooling") {
+            let value = value
+                .as_str()
+                .ok_or_else(|| netless_core::ConfigError::WrongType("fooling".into(), "string"))?;
+            if !matches!(value, "none" | "badseq" | "timestamp" | "md5sig") {
+                return Err(Error::Config(netless_core::ConfigError::Invalid(
+                    "fooling".into(),
+                    "expected none|badseq|timestamp|md5sig".into(),
+                )));
+            }
+        }
         Ok(())
     }
 
@@ -77,7 +138,27 @@ impl Transport for DpiTransport {
             .str("listen", "127.0.0.1:1081")?
             .parse()
             .map_err(|_| Error::Protocol("listen address".into()))?;
-        let preset = preset_by_id(config.str("preset", "general")?).expect("validated preset");
+        let mut preset = preset_by_id(config.str("preset", "general")?).expect("validated preset");
+        if let Some(value) = config.get("split_offset").and_then(|v| v.as_u64()) {
+            preset.split = crate::presets::SplitPosition::Fixed(value as u16);
+        }
+        if let Some(value) = config.get("repeats").and_then(|v| v.as_u64()) {
+            preset.repeats = value as u8;
+        }
+        if let Some(value) = config.get("seq_overlap").and_then(|v| v.as_u64()) {
+            preset.seq_overlap = value as u16;
+        }
+        if let Some(value) = config.get("fake_ttl").and_then(|v| v.as_u64()) {
+            preset.fake_ttl = value as u8;
+        }
+        if let Some(value) = config.get("fooling").and_then(|v| v.as_str()) {
+            preset.fooling = match value {
+                "badseq" => crate::presets::Fooling::BadSeq,
+                "timestamp" => crate::presets::Fooling::Timestamp,
+                "md5sig" => crate::presets::Fooling::Md5Sig,
+                _ => crate::presets::Fooling::None,
+            };
+        }
         let timeout = Duration::from_millis(config.u32("read_timeout_ms", 5_000)? as u64);
         let log = options.log.clone().unwrap_or_else(|| EventLog::new(256));
 

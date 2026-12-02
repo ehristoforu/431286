@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import hev.htproxy.TProxyService
 import io.netless.app.MainActivity
 import io.netless.app.engine.ConnectionState
+import io.netless.app.engine.DpiConfig
 import io.netless.app.engine.EngineLog
 import io.netless.app.engine.NativeEngine
 import java.io.File
@@ -60,10 +61,7 @@ class NetlessVpnService : VpnService() {
         val dns2 = prefs.getString("vpn_dns2", "9.9.9.9") ?: "9.9.9.9"
         val mtu = prefs.getInt("vpn_mtu", 1500).coerceIn(1280, 8500)
 
-        val engine = NativeEngine.start(
-            "dpi.local",
-            mapOf("listen" to "127.0.0.1:$port", "preset" to preset),
-        )
+        val engine = NativeEngine.start("dpi.local", DpiConfig.fromPrefs(this))
         if (!engine.ok || engine.token == null) {
             throw IllegalStateException(engine.error ?: "local shaper did not start")
         }
