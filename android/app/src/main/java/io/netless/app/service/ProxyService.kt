@@ -51,7 +51,8 @@ class ProxyService : Service() {
         }
         token = result.token
         EngineLog.add("SOCKS5 listening on 127.0.0.1:$port ($preset)")
-        extras = Extras.start(this)
+        // DNS/TG/DPI extras are temporarily disabled. Re-enable with Extras.start(this).
+        extras = emptyList()
         ConnectionState.update {
             it.copy(
                 running = true,

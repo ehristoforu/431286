@@ -130,22 +130,6 @@ fun ProfilesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
             }
         }
 
-        SectionCard(s.t("Подключение", "Connection")) {
-            ProfileRow(
-                title = s.t("DPI / VPN", "DPI / VPN"),
-                subtitle = activePreset?.name ?: vm.dpiPreset,
-                badge = s.t("активен", "active"),
-            ) { onOpen("dpi") }
-            ProfileRow(
-                title = "Telegram MTProto",
-                subtitle = if (vm.tgRunning) vm.tgStatus else s.t("не запущен", "stopped"),
-            ) { onOpen("tg") }
-            ProfileRow(
-                title = "DNS over HTTPS",
-                subtitle = if (vm.dnsRunning) vm.dnsProvider else s.t("не запущен", "stopped"),
-            ) { onOpen("dns") }
-        }
-
         SectionCard(s.t("Маршрутизация", "Routing")) {
             ProfileRow(
                 title = "Wi-Fi / Clash",

@@ -112,7 +112,8 @@ class NetlessVpnService : VpnService() {
         if (!TProxyService.TProxyStartService(config.absolutePath, tun!!.fd)) {
             throw IllegalStateException("hev-socks5-tunnel refused to start")
         }
-        extras = Extras.start(this)
+        // DNS/TG/DPI extras are temporarily disabled. Re-enable with Extras.start(this).
+        extras = emptyList()
         EngineLog.add("VPN established: 10.111.0.2, DNS $dns1/$dns2")
         ConnectionState.update {
             it.copy(

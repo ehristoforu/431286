@@ -66,49 +66,6 @@ fun SettingsHub(vm: AppViewModel, onOpen: (String) -> Unit) {
             )
         }
 
-        SectionCard(s.t("VPN", "VPN")) {
-            LabeledField(
-                label = s.t("Порт локального SOCKS5", "Local SOCKS5 port"),
-                value = vm.socksPort.toString(),
-                keyboardType = KeyboardType.Number,
-                onValueChange = {
-                    vm.socksPort = it.toIntOrNull()?.coerceIn(1, 65535) ?: vm.socksPort
-                    vm.save()
-                },
-            )
-            LabeledField(
-                label = "MTU",
-                value = vm.vpnMtu.toString(),
-                keyboardType = KeyboardType.Number,
-                onValueChange = {
-                    vm.vpnMtu = it.toIntOrNull()?.coerceIn(1280, 8500) ?: vm.vpnMtu
-                    vm.save()
-                },
-            )
-            LabeledField(
-                label = "DNS 1",
-                value = vm.vpnDns1,
-                onValueChange = {
-                    vm.vpnDns1 = it
-                    vm.save()
-                },
-            )
-            LabeledField(
-                label = "DNS 2",
-                value = vm.vpnDns2,
-                onValueChange = {
-                    vm.vpnDns2 = it
-                    vm.save()
-                },
-            )
-            Notice(
-                s.t(
-                    "VPN использует системный TUN и hev-socks5-tunnel. DNS-запросы идут через локальный SOCKS5.",
-                    "VPN uses the system TUN and hev-socks5-tunnel. DNS queries go through the local SOCKS5.",
-                ),
-            )
-        }
-
         SectionCard(s.t("Приложение", "Application")) {
             SettingsRow(s.t("Обновления", "Updates"), s.t("Проверка релизов", "Release check")) { onOpen("update") }
         }

@@ -42,15 +42,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.netless.app.engine.AppViewModel
 import io.netless.app.engine.ConnectionState
-import io.netless.app.ui.screens.DnsScreen
-import io.netless.app.ui.screens.DpiScreen
 import io.netless.app.ui.screens.HomeScreen
 import io.netless.app.ui.screens.LogsScreen
 import io.netless.app.ui.screens.LteScreen
 import io.netless.app.ui.screens.ProfilesScreen
 import io.netless.app.ui.screens.PushScreen
 import io.netless.app.ui.screens.SettingsHub
-import io.netless.app.ui.screens.TgScreen
 import io.netless.app.ui.screens.UpdateScreen
 import io.netless.app.ui.screens.WifiScreen
 import io.netless.app.ui.theme.Ink
@@ -155,9 +152,6 @@ private fun SectionHost(
         }
         Box(Modifier.weight(1f)) {
             when (id) {
-                "dpi" -> DpiScreen(vm)
-                "tg" -> TgScreen(vm)
-                "dns" -> DnsScreen(vm)
                 "wifi" -> WifiScreen(vm)
                 "lte" -> LteScreen(vm)
                 "push" -> PushScreen(vm)
