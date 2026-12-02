@@ -26,6 +26,15 @@
                 android:value="wdtt_transport_proxy" />
         </service>
 
+        <service
+            android:name=".service.OpenFluxService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="openflux_transport_proxy" />
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

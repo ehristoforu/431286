@@ -29,6 +29,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     var wdttPort by mutableStateOf(prefs.getInt("wdtt_port", 1082))
+    var engineMode by mutableStateOf(prefs.getString("engine_mode", "wdtt") ?: "wdtt")
+    var openfluxTransport by mutableStateOf(prefs.getString("openflux_transport", "yandex") ?: "yandex")
+    var openfluxUrl by mutableStateOf(prefs.getString("openflux_url", "") ?: "")
+    var openfluxPort by mutableStateOf(prefs.getInt("openflux_port", 1083))
     var lteServer by mutableStateOf(prefs.getString("lte_server", "") ?: "")
     var ltePort by mutableStateOf(prefs.getString("lte_port", "443") ?: "443")
     var ltePassword by mutableStateOf(prefs.getString("lte_password", "") ?: "")
@@ -67,6 +71,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun save() {
         prefs.edit()
             .putInt("wdtt_port", wdttPort)
+            .putString("engine_mode", engineMode)
+            .putString("openflux_transport", openfluxTransport)
+            .putString("openflux_url", openfluxUrl)
+            .putInt("openflux_port", openfluxPort)
             .putString("vk_hashes", vkHashes)
             .putString("vk_token", vkToken)
             .putString("workers", workers)

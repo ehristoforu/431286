@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.netless.app.engine.AppViewModel
 import io.netless.app.engine.ConnectionState
+import io.netless.app.service.OpenFluxService
 import io.netless.app.service.WdttService
 import io.netless.app.ui.LocalStrings
 import io.netless.app.ui.components.LabeledField
@@ -69,7 +70,16 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
 
     fun connect() {
         vm.save()
-        if (active) WdttService.stop(context) else WdttService.start(context)
+        if (active) {
+            when (state.mode) {
+                "openflux" -> OpenFluxService.stop(context)
+                else -> WdttService.stop(context)
+            }
+        } else if (vm.engineMode == "openflux") {
+            OpenFluxService.start(context)
+        } else {
+            WdttService.start(context)
+        }
     }
 
     Column(
@@ -95,7 +105,7 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
                     Text(
                         when {
                             state.starting -> s.t("ПОДКЛЮЧЕНИЕ", "CONNECTING")
-                            active -> "WDTT"
+                            active -> vm.engineMode.uppercase()
                             else -> s.t("НАЖМИТЕ", "TAP TO CONNECT")
                         },
                         style = MaterialTheme.typography.labelLarge,
@@ -111,7 +121,7 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
         ) {
             Column {
                 Text("MODE", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
-                Text("WDTT", color = Paper, style = MaterialTheme.typography.titleMedium)
+                Text(vm.engineMode.uppercase(), color = Paper, style = MaterialTheme.typography.titleMedium)
             }
             Column {
                 Text("UPTIME", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
@@ -119,10 +129,48 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("SOCKS5", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
-                Text("127.0.0.1:${vm.wdttPort}", color = Paper, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (vm.engineMode == "openflux") "127.0.0.1:${vm.openfluxPort}" else "127.0.0.1:${vm.wdttPort}",
+                    color = Paper,
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            EngineChip("WDTT", vm.engineMode == "wdtt", Modifier.weight(1f), !active) {
+                vm.engineMode = "wdtt"; vm.save()
+            }
+            EngineChip("OPENFLUX", vm.engineMode == "openflux", Modifier.weight(1f), !active) {
+                vm.engineMode = "openflux"; vm.save()
+            }
+        }
+
+        if (vm.engineMode == "openflux") {
+            SectionCard(s.t("Подключение OpenFlux", "OpenFlux connection")) {
+                LabeledField(
+                    label = "Transport",
+                    value = vm.openfluxTransport,
+                    placeholder = "yandex | mailru | boards | oneme | direct",
+                    onValueChange = { vm.openfluxTransport = it; vm.save() },
+                )
+                LabeledField(
+                    label = "URL / token",
+                    value = vm.openfluxUrl,
+                    visualLines = 2,
+                    onValueChange = { vm.openfluxUrl = it; vm.save() },
+                )
+                LabeledField(
+                    label = "SOCKS5 port",
+                    value = vm.openfluxPort.toString(),
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { vm.openfluxPort = it.toIntOrNull()?.coerceIn(1, 65535) ?: vm.openfluxPort; vm.save() },
+                )
+                if (state.detail.isNotBlank()) {
+                    Text(state.detail, color = if (state.running) Success else PaperMuted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else {
         SectionCard(s.t("Подключение WDTT", "WDTT connection")) {
             LabeledField(
                 label = s.t("Сервер", "Server"),
@@ -195,6 +243,23 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(s.t("Импорт ключа", "Import key")) }
         }
+        }
         Spacer(Modifier.height(80.dp))
     }
+}
+
+
+@Composable
+private fun EngineChip(text: String, selected: Boolean, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = if (selected) io.netless.app.ui.theme.Ink else PaperMuted,
+        style = MaterialTheme.typography.labelLarge,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Paper else InkSoft)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 10.dp),
+    )
 }
