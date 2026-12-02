@@ -61,6 +61,5 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.jsch)
     implementation(libs.jzlib)
-    implementation(files("libs/hev-socks5-tunnel.aar"))
     debugImplementation(libs.compose.ui.tooling)
 }

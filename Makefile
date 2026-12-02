@@ -1,20 +1,13 @@
-.PHONY: test native android fmt lint clean
+.PHONY: test go android clean
 
 test:
 	./scripts/test.sh
 
-native:
-	$(MAKE) -C native test
+go:
+	cd go/wdtt-client && go test ./... && go build -trimpath -o /tmp/netless-wdtt .
 
 android:
 	cd android && ./gradlew :app:compileDebugKotlin
 
-fmt:
-	cargo fmt --all
-
-lint:
-	cargo clippy --workspace --all-targets
-
 clean:
-	cargo clean
-	$(MAKE) -C native clean
+	rm -rf target

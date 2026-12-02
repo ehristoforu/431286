@@ -1,15 +1,9 @@
-# Optional local hooks. CI is the source of truth.
 repos:
   - repo: local
     hooks:
-      - id: rustfmt
-        name: rustfmt
-        entry: cargo fmt --all -- --check
-        language: system
-        pass_filenames: false
-      - id: native-test
-        name: native self-test
-        entry: make -C native test
+      - id: go-test
+        name: go test
+        entry: bash -c 'cd go/wdtt-client && go vet ./... && go test ./...'
         language: system
         pass_filenames: false
       - id: guards

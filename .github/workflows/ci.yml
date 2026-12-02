@@ -14,31 +14,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rust:
-    name: Rust engine
+  go:
+    name: Go WDTT client
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
         with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Format
-        run: cargo fmt --all -- --check
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets
-      - name: Tests
-        run: cargo test --workspace
-      - name: Release build
-        run: cargo build --release -p netless-cli
-
-  native:
-    name: C++ primitives
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build and self-test
-        run: make -C native test
+          go-version: '1.25.x'
+          cache-dependency-path: go/wdtt-client/go.sum
+      - name: Vet
+        working-directory: go/wdtt-client
+        run: go vet ./...
+      - name: Test
+        working-directory: go/wdtt-client
+        run: go test ./...
+      - name: Linux build
+        working-directory: go/wdtt-client
+        run: go build -trimpath -o /tmp/wdtt-client .
 
   android:
     name: Android compile
@@ -81,8 +74,3 @@ jobs:
       - name: Shell syntax
         run: |
           for file in scripts/*.sh; do bash -n "$file"; done
-      - name: Cargo audit (informational)
-        continue-on-error: true
-        run: |
-          cargo install cargo-audit --locked
-          cargo audit

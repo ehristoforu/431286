@@ -55,15 +55,6 @@ fun SettingsHub(vm: AppViewModel, onOpen: (String) -> Unit) {
                     vm.updateLanguage(Language.EN)
                 }
             }
-            ToggleLine(
-                title = s.t("Автозапуск", "Auto start"),
-                subtitle = s.t("Запускать профиль при открытии", "Start profile when the app opens"),
-                checked = vm.autoStart,
-                onChange = {
-                    vm.autoStart = it
-                    vm.save()
-                },
-            )
         }
 
         SectionCard(s.t("Приложение", "Application")) {
@@ -86,21 +77,6 @@ private fun LangChip(text: String, selected: Boolean, modifier: Modifier, onClic
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),
     )
-}
-
-@Composable
-private fun ToggleLine(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Paper, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, color = PaperMuted, style = MaterialTheme.typography.bodyMedium)
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
 }
 
 @Composable

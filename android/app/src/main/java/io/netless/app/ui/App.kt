@@ -44,12 +44,10 @@ import io.netless.app.engine.AppViewModel
 import io.netless.app.engine.ConnectionState
 import io.netless.app.ui.screens.HomeScreen
 import io.netless.app.ui.screens.LogsScreen
-import io.netless.app.ui.screens.LteScreen
 import io.netless.app.ui.screens.ProfilesScreen
 import io.netless.app.ui.screens.PushScreen
 import io.netless.app.ui.screens.SettingsHub
 import io.netless.app.ui.screens.UpdateScreen
-import io.netless.app.ui.screens.WifiScreen
 import io.netless.app.ui.theme.Ink
 import io.netless.app.ui.theme.InkSoft
 import io.netless.app.ui.theme.Line
@@ -152,8 +150,6 @@ private fun SectionHost(
         }
         Box(Modifier.weight(1f)) {
             when (id) {
-                "wifi" -> WifiScreen(vm)
-                "lte" -> LteScreen(vm)
                 "push" -> PushScreen(vm)
                 "update" -> UpdateScreen(vm)
                 "logs" -> LogsScreen(vm)

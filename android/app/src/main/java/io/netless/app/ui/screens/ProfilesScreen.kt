@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.netless.app.engine.AppViewModel
-import io.netless.app.engine.NativeEngine
 import io.netless.app.ui.LocalStrings
 import io.netless.app.ui.components.LabeledField
 import io.netless.app.ui.components.Notice
@@ -51,9 +50,6 @@ private data class ProfileEntry(
 @Composable
 fun ProfilesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
     val s = LocalStrings.current
-    val presets = remember { NativeEngine.dpiPresets() }
-    val lte = remember { NativeEngine.lteProfiles() }
-    val activePreset = presets.firstOrNull { it.id == vm.dpiPreset }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -130,16 +126,6 @@ fun ProfilesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
             }
         }
 
-        SectionCard(s.t("Маршрутизация", "Routing")) {
-            ProfileRow(
-                title = "Wi-Fi / Clash",
-                subtitle = s.t("YAML-профиль, группы и правила", "YAML profile, groups and rules"),
-            ) { onOpen("wifi") }
-            ProfileRow(
-                title = s.t("LTE / мобильные сети", "LTE / mobile networks"),
-                subtitle = lte.firstOrNull { it.id == vm.lteProfile }?.name ?: vm.lteProfile,
-            ) { onOpen("lte") }
-        }
 
     }
 }

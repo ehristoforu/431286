@@ -14,3 +14,6 @@ The Android VPN data path bundles hev-socks5-tunnel 2.20.0
 (https://github.com/heiher/hev-socks5-tunnel), Copyright (c) 2022 hev,
 licensed under the MIT License. The full text is in
 android/app/libs/HEV_LICENSE.
+
+The WDTT engine in go/wdtt-client is derived from qWDTT/WDTT and is licensed
+under GPL-3.0. See go/wdtt-client/LICENSE.
