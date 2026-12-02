@@ -68,6 +68,27 @@ cd android
 
 APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Preview APK по adb
+
+Каждый push в `main` публикует APK в
+[pre-releases](https://github.com/ehristoforu/431286/releases). Имя файла:
+`netless-preview-<sha>.apk`.
+
+```bash
+adb devices
+adb install -r netless-preview-<sha>.apk
+adb shell am start -n io.netless.app.debug/io.netless.app.MainActivity
+adb logcat --pid=$(adb shell pidof io.netless.app.debug)
+```
+
+Без кабеля:
+
+```bash
+adb pair <ip>:<port>
+adb connect <ip>:<port>
+adb install -r netless-preview-<sha>.apk
+```
+
 ## Ограничения
 
 - VPN-слой (`VpnService` + userspace TCP/IP) не реализован. Приложение управляет

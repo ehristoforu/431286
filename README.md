@@ -98,6 +98,17 @@ VPS, пользователи, методы, команды SSH и провер�
 
 Требования: Rust stable, g++ 13+ (или CMake 3.16+), JDK 17, Android SDK 35.
 
+### Готовый APK
+
+Каждый коммит в `main` собирает APK и публикует его в pre-release:
+<https://github.com/ehristoforu/431286/releases>
+
+```bash
+# скачать последний preview APK из Releases, затем:
+adb install -r netless-preview-*.apk
+adb shell am start -n io.netless.app.debug/io.netless.app.MainActivity
+```
+
 ```bash
 # Движок и все тесты
 cargo test --workspace
