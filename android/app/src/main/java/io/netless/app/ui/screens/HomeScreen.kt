@@ -1,5 +1,9 @@
 package io.netless.app.ui.screens
 
+import android.net.VpnService
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.netless.app.engine.AppViewModel
 import io.netless.app.engine.ConnectionState
+import io.netless.app.engine.EngineLog
+import io.netless.app.service.CsqttService
 import io.netless.app.service.OpenFluxService
 import io.netless.app.service.WdttService
 import io.netless.app.ui.LocalStrings
@@ -68,17 +74,26 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
         "%02d:%02d:%02d".format(total / 3600, (total % 3600) / 60, total % 60)
     } else "00:00:00"
 
+    val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (VpnService.prepare(context) == null) CsqttService.start(context)
+        else EngineLog.add("CSQTT: VPN permission denied")
+    }
+
     fun connect() {
         vm.save()
         if (active) {
             when (state.mode) {
                 "openflux" -> OpenFluxService.stop(context)
+                "csqtt" -> CsqttService.stop(context)
                 else -> WdttService.stop(context)
             }
-        } else if (vm.engineMode == "openflux") {
-            OpenFluxService.start(context)
-        } else {
-            WdttService.start(context)
+        } else when (vm.engineMode) {
+            "openflux" -> OpenFluxService.start(context)
+            "csqtt" -> {
+                val prepare = VpnService.prepare(context)
+                if (prepare != null) vpnLauncher.launch(prepare) else CsqttService.start(context)
+            }
+            else -> WdttService.start(context)
         }
     }
 
@@ -144,6 +159,9 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
             EngineChip("OPENFLUX", vm.engineMode == "openflux", Modifier.weight(1f), !active) {
                 vm.engineMode = "openflux"; vm.save()
             }
+            EngineChip("CSQTT", vm.engineMode == "csqtt", Modifier.weight(1f), !active) {
+                vm.engineMode = "csqtt"; vm.save()
+            }
         }
 
         if (vm.engineMode == "openflux") {
@@ -165,6 +183,40 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
                     value = vm.openfluxPort.toString(),
                     keyboardType = KeyboardType.Number,
                     onValueChange = { vm.openfluxPort = it.toIntOrNull()?.coerceIn(1, 65535) ?: vm.openfluxPort; vm.save() },
+                )
+                if (state.detail.isNotBlank()) {
+                    Text(state.detail, color = if (state.running) Success else PaperMuted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else if (vm.engineMode == "csqtt") {
+            SectionCard(s.t("Подключение CSQTT", "CSQTT connection")) {
+                LabeledField(
+                    label = "csqtt:// link",
+                    value = vm.csqttLink,
+                    visualLines = 4,
+                    onValueChange = { vm.csqttLink = it; vm.save() },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        LabeledField(
+                            label = "VK hash / link",
+                            value = vm.vkHashes,
+                            onValueChange = { vm.vkHashes = it; vm.save() },
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        LabeledField(
+                            label = "Workers",
+                            value = vm.csqttWorkers,
+                            keyboardType = KeyboardType.Number,
+                            onValueChange = { vm.csqttWorkers = it.filter(Char::isDigit); vm.save() },
+                        )
+                    }
+                }
+                Text(
+                    s.t("CSQTT поднимает системный VPN: TUN создаётся по адресу, который выдал сервер.", "CSQTT opens a system VPN: the TUN is built from the address assigned by the server."),
+                    color = PaperMuted,
+                    style = MaterialTheme.typography.bodySmall,
                 )
                 if (state.detail.isNotBlank()) {
                     Text(state.detail, color = if (state.running) Success else PaperMuted, style = MaterialTheme.typography.bodyMedium)

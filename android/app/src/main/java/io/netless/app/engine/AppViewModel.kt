@@ -33,6 +33,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var openfluxTransport by mutableStateOf(prefs.getString("openflux_transport", "yandex") ?: "yandex")
     var openfluxUrl by mutableStateOf(prefs.getString("openflux_url", "") ?: "")
     var openfluxPort by mutableStateOf(prefs.getInt("openflux_port", 1083))
+    var csqttLink by mutableStateOf(prefs.getString("csqtt_link", "") ?: "")
+    var csqttWorkers by mutableStateOf(prefs.getString("csqtt_workers", "4") ?: "4")
     var lteServer by mutableStateOf(prefs.getString("lte_server", "") ?: "")
     var ltePort by mutableStateOf(prefs.getString("lte_port", "443") ?: "443")
     var ltePassword by mutableStateOf(prefs.getString("lte_password", "") ?: "")
@@ -75,6 +77,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .putString("openflux_transport", openfluxTransport)
             .putString("openflux_url", openfluxUrl)
             .putInt("openflux_port", openfluxPort)
+            .putString("csqtt_link", csqttLink)
+            .putString("csqtt_workers", csqttWorkers)
             .putString("vk_hashes", vkHashes)
             .putString("vk_token", vkToken)
             .putString("workers", workers)
@@ -101,6 +105,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 lteServer = profile.host
                 if (profile.port > 0) ltePort = profile.port.toString()
                 ltePassword = profile.password
+                if (profile.kind == "csqtt") {
+                    csqttLink = profile.link
+                }
                 if (profile.kind == "qwdtt") {
                     profile.extra.split(';').forEach { part ->
                         when {
