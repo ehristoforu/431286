@@ -59,5 +59,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.jsch)
+    implementation(libs.jzlib)
     debugImplementation(libs.compose.ui.tooling)
 }
