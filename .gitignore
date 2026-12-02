@@ -1,0 +1,33 @@
+/target
+**/*.rs.bk
+Cargo.lock.orig
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.so
+android/app/src/main/jniLibs/
+
+# Native
+native/build/
+cmake-build-*/
+
+# Reference material is intentionally not part of the repository.
+examples/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+*.log
+.DS_Store
+.idea/
+.vscode/

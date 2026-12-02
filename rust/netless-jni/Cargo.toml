@@ -1,0 +1,25 @@
+[package]
+name = "netless-jni"
+description = "C ABI bridge used by the Android app (JNI-compatible symbols)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+netless-core.workspace = true
+netless-dpi.workspace = true
+netless-tg.workspace = true
+netless-lte.workspace = true
+netless-dns.workspace = true
+netless-clash.workspace = true
+netless-server.workspace = true
+serde_json.workspace = true
+jni = "0.21"
+
+[dev-dependencies]

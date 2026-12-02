@@ -1,0 +1,11 @@
+/rust/netless-core/ @netless/core
+/rust/netless-dpi/ @netless/transport
+/rust/netless-tg/ @netless/transport
+/rust/netless-dns/ @netless/transport
+/rust/netless-clash/ @netless/transport
+/rust/netless-lte/ @netless/transport
+/rust/netless-server/ @netless/server
+/rust/netless-jni/ @netless/android
+/android/ @netless/android
+/native/ @netless/native
+/.github/ @netless/maintainers

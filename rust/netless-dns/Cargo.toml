@@ -1,0 +1,17 @@
+[package]
+name = "netless-dns"
+description = "DoH profile catalogue, DNS wire codec and resolver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+netless-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]

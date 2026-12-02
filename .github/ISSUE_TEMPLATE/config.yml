@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/netless/netless/security/advisories/new
+    about: Report a vulnerability privately; do not open a public issue.
+  - name: Questions and research notes
+    url: https://github.com/netless/netless/discussions
+    about: Ask about architecture, protocols, or test strategy.

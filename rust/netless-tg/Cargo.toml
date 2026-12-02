@@ -1,0 +1,22 @@
+[package]
+name = "netless-tg"
+description = "Local MTProto bridge with WebSocket/Cloudflare upstream selection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+netless-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+aes = "0.8"
+ctr = "0.9"
+cipher = "0.4"
+sha2.workspace = true
+hex.workspace = true
+rand.workspace = true
+
+[dev-dependencies]

@@ -1,0 +1,35 @@
+mode: rule
+proxies:
+  - name: office
+    type: ss
+    server: 192.0.2.10
+    port: 8388
+    cipher: aes-256-gcm
+    password: change-me
+  - name: lab-wg
+    type: wireguard
+    server: 198.51.100.20
+    port: 51820
+    private-key: aGVsbG8td29ybGQta2V5
+    peers:
+      - server: 198.51.100.20
+        port: 51820
+        public-key: cGVlci1rZXk=
+proxy-groups:
+  - name: auto
+    type: url-test
+    proxies: [office, lab-wg]
+  - name: manual
+    type: select
+    proxies: [auto, DIRECT]
+rules:
+  - DOMAIN-SUFFIX,example.org,auto
+  - GEOIP,RU,DIRECT
+  - MATCH,manual
+dns:
+  nameserver:
+    - https://cloudflare-dns.com/dns-query
+    - https://dns.google/dns-query
+  fallback:
+    - 9.9.9.9
+  enhanced-mode: fake-ip

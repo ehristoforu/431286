@@ -1,0 +1,80 @@
+package io.netless.app.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.netless.app.engine.AppViewModel
+import io.netless.app.engine.NativeEngine
+import io.netless.app.ui.LocalStrings
+import io.netless.app.ui.components.LabeledField
+import io.netless.app.ui.components.Notice
+import io.netless.app.ui.components.PageHeader
+import io.netless.app.ui.components.Picker
+import io.netless.app.ui.components.PrimaryAction
+import io.netless.app.ui.components.ResearchFooter
+import io.netless.app.ui.components.SectionCard
+import io.netless.app.ui.components.SecondaryAction
+import io.netless.app.ui.components.StatusPill
+
+@Composable
+fun DpiScreen(vm: AppViewModel) {
+    val s = LocalStrings.current
+    val presets = remember { NativeEngine.dpiPresets() }
+    val preset = presets.firstOrNull { it.id == vm.dpiPreset } ?: presets.first()
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        PageHeader(
+            s.t("DPI", "DPI"),
+            s.t(
+                "Профили формирования потока на основе открытых исследований. Подключение действует только на этом устройстве.",
+                "Stream-shaping profiles based on open research. Runs on this device only.",
+            ),
+        )
+        SectionCard(s.t("Профиль", "Profile")) {
+            Picker(
+                label = s.t("Стратегия", "Strategy"),
+                options = presets.map { it.id to it.name },
+                selectedId = vm.dpiPreset,
+                onSelect = { vm.dpiPreset = it },
+            )
+            Notice(preset.description)
+            LabeledField(
+                label = s.t("Локальный адрес", "Local address"),
+                value = vm.dpiListen,
+                onValueChange = { vm.dpiListen = it },
+            )
+            StatusPill(vm.dpiRunning, vm.dpiStatus)
+            PrimaryAction(
+                text = if (vm.dpiRunning) s.t("Остановить", "Stop") else s.t("Запустить", "Start"),
+                destructive = vm.dpiRunning,
+                onClick = vm::toggleDpi,
+            )
+            SecondaryAction(s.t("Проверить профиль", "Validate profile")) {
+                val result = NativeEngine.validate(
+                    "dpi.local",
+                    mapOf("preset" to vm.dpiPreset, "listen" to vm.dpiListen),
+                )
+                vm.dpiStatus = if (result.ok) "ok" else "${result.code}: ${result.error}"
+            }
+        }
+        Notice(
+            s.t(
+                "Профиль меняет границы первых сегментов потока. Синтетические пакеты помечаются, но не отправляются: это задача платформенного слоя.",
+                "The profile changes the boundaries of the first stream segments. Synthetic packets are marked but not emitted; that is a platform-layer task.",
+            ),
+        )
+        ResearchFooter()
+    }
+}

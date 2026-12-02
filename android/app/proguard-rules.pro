@@ -1,0 +1,3 @@
+-keep class io.netless.app.engine.NativeEngine { *; }
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn org.ietf.jgss.**

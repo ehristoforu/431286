@@ -1,0 +1,11 @@
+Netless
+Copyright 2026 Netless contributors
+
+This product includes software developed by the Netless contributors.
+
+The `examples/` directory contains reference material from independent open
+source projects. It is not part of the build and keeps the licence of each
+upstream project. See the corresponding LICENSE file inside each example.
+
+This product includes software developed by the Rust project and the Android
+Open Source Project.

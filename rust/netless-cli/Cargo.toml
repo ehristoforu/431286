@@ -1,0 +1,29 @@
+[package]
+name = "netless-cli"
+description = "netless command line toolkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "netless"
+path = "src/main.rs"
+
+[dependencies]
+netless-core.workspace = true
+netless-dpi.workspace = true
+netless-tg.workspace = true
+netless-lte.workspace = true
+netless-dns.workspace = true
+netless-clash.workspace = true
+netless-server.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+rand.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
