@@ -46,6 +46,7 @@ import io.netless.app.engine.EngineLog
 import io.netless.app.engine.NativeEngine
 import io.netless.app.service.NetlessVpnService
 import io.netless.app.service.ProxyService
+import io.netless.app.service.WdttService
 import io.netless.app.ui.LocalStrings
 import io.netless.app.ui.components.Picker
 import io.netless.app.ui.components.SectionCard
@@ -90,11 +91,17 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
     fun connect() {
         vm.save()
         if (state.running || state.starting) {
-            if (state.mode == "vpn") NetlessVpnService.stop(context) else ProxyService.stop(context)
+            when (state.mode) {
+                "vpn" -> NetlessVpnService.stop(context)
+                "wdtt" -> WdttService.stop(context)
+                else -> ProxyService.stop(context)
+            }
             return
         }
         if (vm.connectionMode == "socks") {
             ProxyService.start(context)
+        } else if (vm.connectionMode == "wdtt") {
+            WdttService.start(context)
         } else {
             val prepare = VpnService.prepare(context)
             if (prepare != null) vpnLauncher.launch(prepare) else NetlessVpnService.start(context)
@@ -171,6 +178,9 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
                 ModeChip("SOCKS5", vm.connectionMode == "socks", Modifier.weight(1f), !active) {
                     vm.connectionMode = "socks"; vm.save()
                 }
+                ModeChip("WDTT", vm.connectionMode == "wdtt", Modifier.weight(1f), !active) {
+                    vm.connectionMode = "wdtt"; vm.save()
+                }
             }
             Picker(
                 label = s.t("DPI-профиль", "DPI profile"),
@@ -184,7 +194,11 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {
                     Text("SOCKS5", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
-                    Text("127.0.0.1:${vm.socksPort}", color = Paper, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (vm.connectionMode == "wdtt") "127.0.0.1:1082" else "127.0.0.1:${vm.socksPort}",
+                        color = Paper,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
                 Column(Modifier.weight(1f)) {
                     Text("VPN DNS", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
@@ -208,6 +222,16 @@ fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
                     state.detail,
                     color = if (state.running) Success else PaperMuted,
                     style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (vm.connectionMode == "wdtt") {
+                Text(
+                    s.t(
+                        "WDTT берёт сервер, VK hash, токен и воркеры из раздела LTE. Запускается отдельным Go-клиентом в режиме SOCKS5.",
+                        "WDTT uses the server, VK hash, token and workers from the LTE section. It runs as a separate Go client in SOCKS5 mode.",
+                    ),
+                    color = PaperMuted,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {

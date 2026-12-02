@@ -49,8 +49,16 @@ jobs:
         with:
           key: android-jni
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: go/wdtt-client/go.sum
+
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
+
+      - name: Build Go WDTT client
+        run: bash scripts/build-native-libs.sh
 
       - name: Build JNI library
         # Best effort: the app still builds with the built-in catalogue, and the
