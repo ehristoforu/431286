@@ -12,5 +12,5 @@ esac
 OUT="$ROOT_DIR/android/app/src/main/jniLibs/$ABI/libcsqtt.so"
 mkdir -p "$(dirname "$OUT")"
 cd "$GO_DIR"
-CGO_ENABLED=0 GOOS=android GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w" -o "$OUT" .
+CGO_ENABLED=0 GOOS=android GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w -checklinkname=0" -o "$OUT" .
 echo "built $OUT"
