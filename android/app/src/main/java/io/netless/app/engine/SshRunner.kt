@@ -65,4 +65,37 @@ object SshRunner {
         script: String,
         timeoutMs: Int = 120_000,
     ): Result<String> = run(host, port, user, password, "sudo bash -s", timeoutMs, script)
+
+    /** Upload one file over SFTP before running an installer. */
+    suspend fun upload(
+        host: String,
+        port: Int,
+        user: String,
+        password: String,
+        local: java.io.File,
+        remote: String,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        var session: Session? = null
+        try {
+            val jsch = JSch()
+            session = jsch.getSession(user, host, port)
+            session.setPassword(password)
+            session.setConfig(
+                Properties().apply {
+                    put("StrictHostKeyChecking", "accept-new")
+                    put("PreferredAuthentications", "password,keyboard-interactive")
+                },
+            )
+            session.connect(20_000)
+            val channel = session.openChannel("sftp") as com.jcraft.jsch.ChannelSftp
+            channel.connect(20_000)
+            channel.put(local.absolutePath, remote)
+            channel.disconnect()
+            Result.success(Unit)
+        } catch (error: Throwable) {
+            Result.failure(error)
+        } finally {
+            runCatching { session?.disconnect() }
+        }
+    }
 }

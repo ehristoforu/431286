@@ -161,35 +161,83 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun runServerAction(action: String) {
         viewModelScope.launch {
             server = server.copy(busy = true, output = "")
+            if (action == "install") {
+                deployServer()
+                return@launch
+            }
             val command = when (action) {
-                "install" -> "sudo netless install --yes"
-                "restart" -> "sudo systemctl restart netless"
-                "update" -> "sudo netless update --yes"
-                "remove" -> "sudo netless uninstall --yes"
-                "status" -> "systemctl status netless --no-pager"
-                else -> "journalctl -u netless -n 80 --no-pager"
+                "restart" -> "sudo systemctl restart wdtt"
+                "update" -> "sudo systemctl restart wdtt"
+                "remove" -> "sudo bash -c 'systemctl disable --now wdtt 2>/dev/null; rm -f /etc/systemd/system/wdtt.service /usr/local/bin/wdtt-server; systemctl daemon-reload'"
+                "status" -> "systemctl status wdtt --no-pager"
+                else -> "journalctl -u wdtt -n 80 --no-pager"
             }
-            val result = if (action == "install") {
-                SshRunner.runScript(
-                    host = server.host,
-                    port = server.port.toIntOrNull() ?: 22,
-                    user = server.user,
-                    password = server.password,
-                    script = installScript(),
-                )
-            } else {
-                SshRunner.run(
-                    host = server.host,
-                    port = server.port.toIntOrNull() ?: 22,
-                    user = server.user,
-                    password = server.password,
-                    command = command,
-                )
-            }
+            val result = SshRunner.run(
+                host = server.host,
+                port = server.port.toIntOrNull() ?: 22,
+                user = server.user,
+                password = server.password,
+                command = command,
+            )
             server = result.fold(
-                onSuccess = { server.copy(busy = false, output = it, installed = action == "install" || server.installed) },
+                onSuccess = { server.copy(busy = false, output = it) },
                 onFailure = { server.copy(busy = false, output = "error: ${it.message}") },
             )
+        }
+    }
+
+    private suspend fun deployServer() {
+        try {
+            val context = getApplication<android.app.Application>()
+            val port = server.port.toIntOrNull() ?: 22
+            val cache = context.cacheDir
+            val binary = java.io.File(cache, "wdtt-server")
+            val script = java.io.File(cache, "deploy.sh")
+            val passwordFile = java.io.File(cache, "wdtt-main.password")
+            val tokenFile = java.io.File(cache, "wdtt-admin.token")
+            context.assets.open("wdtt-server").use { input -> binary.outputStream().use { input.copyTo(it) } }
+            context.assets.open("deploy.sh").use { input -> script.outputStream().use { input.copyTo(it) } }
+            val ownerPassword = randomSecret()
+            passwordFile.writeText(ownerPassword)
+            tokenFile.writeText(randomSecret())
+            val files = listOf(
+                binary to "/tmp/wdtt-server",
+                script to "/tmp/deploy.sh",
+                passwordFile to "/tmp/wdtt-main.password",
+                tokenFile to "/tmp/wdtt-admin.token",
+            )
+            for ((local, remote) in files) {
+                val uploaded = SshRunner.upload(server.host, port, server.user, server.password, local, remote)
+                if (uploaded.isFailure) {
+                    server = server.copy(busy = false, output = "upload $remote failed: ${uploaded.exceptionOrNull()?.message}")
+                    return
+                }
+                EngineLog.add("PUSH: uploaded $remote")
+            }
+            val result = SshRunner.run(
+                host = server.host,
+                port = port,
+                user = server.user,
+                password = server.password,
+                command = "sudo bash /tmp/deploy.sh",
+                timeoutMs = 300_000,
+            )
+            result.onSuccess { output ->
+                server = server.copy(
+                    busy = false,
+                    installed = true,
+                    output = "$output\n\nOWNER PASSWORD: $ownerPassword\nADMIN TOKEN: ${tokenFile.readText()}",
+                )
+                EngineLog.add("PUSH: WDTT server installed")
+            }.onFailure {
+                server = server.copy(busy = false, output = "install failed: ${it.message}")
+            }
+            binary.delete()
+            script.delete()
+            passwordFile.delete()
+            tokenFile.delete()
+        } catch (error: Throwable) {
+            server = server.copy(busy = false, output = "install failed: ${error.message}")
         }
     }
 
