@@ -89,7 +89,14 @@ fun NetlessApp(vm: AppViewModel) {
                         } else {
                             Crossfade(targetState = tab, label = "tab") { index ->
                                 when (index) {
-                                    0 -> HomeScreen(vm)
+                                    0 -> HomeScreen(vm) { target ->
+                                        if (target == "profiles") {
+                                            section = null
+                                            tab = 1
+                                        } else {
+                                            section = target
+                                        }
+                                    }
                                     1 -> ProfilesScreen(vm) { section = it }
                                     2 -> PushScreen(vm)
                                     3 -> SettingsHub(vm) { section = it }

@@ -1,6 +1,5 @@
 package io.netless.app.ui.screens
 
-import android.content.Intent
 import android.net.VpnService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,9 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.netless.app.engine.AppViewModel
 import io.netless.app.engine.ConnectionState
@@ -48,12 +47,8 @@ import io.netless.app.engine.NativeEngine
 import io.netless.app.service.NetlessVpnService
 import io.netless.app.service.ProxyService
 import io.netless.app.ui.LocalStrings
-import io.netless.app.ui.components.LabeledField
-import io.netless.app.ui.components.Notice
 import io.netless.app.ui.components.Picker
-import io.netless.app.ui.components.ResearchFooter
 import io.netless.app.ui.components.SectionCard
-import io.netless.app.ui.theme.Danger
 import io.netless.app.ui.theme.Ink
 import io.netless.app.ui.theme.InkSoft
 import io.netless.app.ui.theme.Line
@@ -63,7 +58,7 @@ import io.netless.app.ui.theme.Success
 import kotlinx.coroutines.delay
 
 @Composable
-fun HomeScreen(vm: AppViewModel) {
+fun HomeScreen(vm: AppViewModel, onOpen: (String) -> Unit = {}) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val state by ConnectionState.value.collectAsStateWithLifecycle()
@@ -85,11 +80,8 @@ fun HomeScreen(vm: AppViewModel) {
 
     LaunchedEffect(state.running, state.mode) {
         while (true) {
-            stats = if (state.running && state.mode == "vpn") {
-                NetlessVpnService.stats()
-            } else {
-                longArrayOf(0, 0, 0, 0)
-            }
+            stats = if (state.running && state.mode == "vpn") NetlessVpnService.stats()
+            else longArrayOf(0, 0, 0, 0)
             tick = System.currentTimeMillis()
             delay(2_000)
         }
@@ -110,7 +102,7 @@ fun HomeScreen(vm: AppViewModel) {
     }
 
     val active = state.running || state.starting
-    val buttonScale by animateFloatAsState(if (active) 1.02f else 1f, label = "connect")
+    val scale by animateFloatAsState(if (active) 1.02f else 1f, label = "connect")
     val uptime = if (state.running && state.sinceMs > 0) {
         val total = ((tick - state.sinceMs) / 1000).coerceAtLeast(0)
         "%02d:%02d:%02d".format(total / 3600, (total % 3600) / 60, total % 60)
@@ -118,23 +110,15 @@ fun HomeScreen(vm: AppViewModel) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Big connection control.
-        Box(
-            modifier = Modifier.fillMaxWidth().height(300.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .size((210 * buttonScale).dp)
+                    .size((196 * scale).dp)
                     .clip(CircleShape)
                     .background(if (active) Color(0xFF101A10) else InkSoft)
-                    .border(
-                        width = if (active) 2.dp else 1.dp,
-                        color = if (active) Success else Line,
-                        shape = CircleShape,
-                    )
+                    .border(if (active) 2.dp else 1.dp, if (active) Success else Line, CircleShape)
                     .clickable { connect() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -157,7 +141,6 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
 
-        // Status strip.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(InkSoft).padding(14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -180,37 +163,62 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
 
-        SectionCard(s.t("Режим", "Mode")) {
+        SectionCard(s.t("Один профиль — одна кнопка", "One profile, one button")) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 ModeChip("VPN", vm.connectionMode == "vpn", Modifier.weight(1f), !active) {
-                    vm.connectionMode = "vpn"
-                    vm.save()
+                    vm.connectionMode = "vpn"; vm.save()
                 }
                 ModeChip("SOCKS5", vm.connectionMode == "socks", Modifier.weight(1f), !active) {
-                    vm.connectionMode = "socks"
-                    vm.save()
+                    vm.connectionMode = "socks"; vm.save()
                 }
             }
             Picker(
-                label = s.t("Профиль DPI", "DPI profile"),
+                label = s.t("DPI-профиль", "DPI profile"),
                 options = presets.map { it.id to it.name },
                 selectedId = vm.dpiPreset,
-                onSelect = {
-                    vm.dpiPreset = it
-                    vm.save()
-                },
+                onSelect = { vm.dpiPreset = it; vm.save() },
             )
-            preset?.let { Notice(it.description) }
-            LabeledField(
-                label = s.t("Порт локального SOCKS5", "Local SOCKS5 port"),
-                value = vm.socksPort.toString(),
-                onValueChange = { vm.socksPort = it.toIntOrNull()?.coerceIn(1, 65535) ?: vm.socksPort },
+            preset?.let {
+                Text(it.description, color = PaperMuted, style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("SOCKS5", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
+                    Text("127.0.0.1:${vm.socksPort}", color = Paper, style = MaterialTheme.typography.bodyLarge)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("VPN DNS", style = MaterialTheme.typography.labelLarge, color = PaperMuted)
+                    Text(vm.vpnDns1, color = Paper, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            ToggleLine(
+                title = "Telegram",
+                subtitle = s.t("Запускать локальный прокси вместе с VPN", "Start local Telegram proxy with VPN"),
+                checked = vm.autoTg,
+                onChange = { vm.autoTg = it; vm.save() },
+            )
+            ToggleLine(
+                title = "DNS over HTTPS",
+                subtitle = s.t("Запускать DoH-форвардер вместе с VPN", "Start DoH forwarder with VPN"),
+                checked = vm.autoDns,
+                onChange = { vm.autoDns = it; vm.save() },
             )
             if (state.detail.isNotBlank()) {
-                Text(state.detail, color = if (state.running) Success else PaperMuted, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    state.detail,
+                    color = if (state.running) Success else PaperMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { onOpen("dpi") }, modifier = Modifier.weight(1f)) {
+                    Text(s.t("Настроить DPI", "DPI settings"))
+                }
+                OutlinedButton(onClick = { onOpen("profiles") }, modifier = Modifier.weight(1f)) {
+                    Text(s.t("Профили", "Profiles"))
+                }
             }
         }
-
         Spacer(Modifier.height(80.dp))
     }
 }
@@ -221,26 +229,26 @@ private fun ModeChip(text: String, selected: Boolean, modifier: Modifier, enable
         text = text,
         color = if (selected) Ink else PaperMuted,
         style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) Paper else Ink)
             .border(1.dp, if (selected) Paper else Line, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 14.dp),
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            .padding(vertical = 13.dp),
     )
 }
 
 @Composable
-private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleLine(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Paper, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, color = PaperMuted, style = MaterialTheme.typography.bodyMedium)
+            Text(subtitle, color = PaperMuted, style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }

@@ -64,6 +64,33 @@ fun LteScreen(vm: AppViewModel) {
                 visualLines = 1,
                 onValueChange = { vm.ltePassword = it },
             )
+            LabeledField(
+                label = s.t("VK hash / room id", "VK hash / room id"),
+                value = vm.vkHashes,
+                placeholder = "hash1,hash2",
+                onValueChange = {
+                    vm.vkHashes = it
+                    vm.save()
+                },
+            )
+            LabeledField(
+                label = s.t("VK access token", "VK access token"),
+                value = vm.vkToken,
+                visualLines = 1,
+                onValueChange = {
+                    vm.vkToken = it
+                    vm.save()
+                },
+            )
+            LabeledField(
+                label = s.t("Воркеры", "Workers"),
+                value = vm.workers,
+                keyboardType = KeyboardType.Number,
+                onValueChange = {
+                    vm.workers = it.filter(Char::isDigit)
+                    vm.save()
+                },
+            )
             if (vm.lteStatus.isNotBlank()) Notice(vm.lteStatus, danger = vm.lteStatus != "ok")
             PrimaryAction(s.t("Проверить профиль", "Validate profile"), onClick = vm::validateLte)
         }

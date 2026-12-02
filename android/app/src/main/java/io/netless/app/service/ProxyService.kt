@@ -14,12 +14,14 @@ import io.netless.app.MainActivity
 import io.netless.app.engine.ConnectionState
 import io.netless.app.engine.DpiConfig
 import io.netless.app.engine.EngineLog
+import io.netless.app.engine.Extras
 import io.netless.app.engine.NativeEngine
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Foreground service that keeps the loopback SOCKS5 shaper alive off-screen. */
 class ProxyService : Service() {
     private var token: String? = null
+    private var extras: List<String> = emptyList()
     private val started = AtomicBoolean(false)
 
     override fun onCreate() {
@@ -49,12 +51,13 @@ class ProxyService : Service() {
         }
         token = result.token
         EngineLog.add("SOCKS5 listening on 127.0.0.1:$port ($preset)")
+        extras = Extras.start(this)
         ConnectionState.update {
             it.copy(
                 running = true,
                 starting = false,
                 mode = "socks",
-                detail = "127.0.0.1:$port",
+                detail = "127.0.0.1:$port" + if (extras.isNotEmpty()) " · +${extras.size}" else "",
                 sinceMs = System.currentTimeMillis(),
                 socksPort = port,
             )
@@ -64,6 +67,8 @@ class ProxyService : Service() {
     }
 
     private fun stopEverything() {
+        Extras.stop(extras)
+        extras = emptyList()
         token?.let(NativeEngine::stop)
         token = null
         started.set(false)
@@ -74,6 +79,8 @@ class ProxyService : Service() {
     }
 
     override fun onDestroy() {
+        Extras.stop(extras)
+        extras = emptyList()
         token?.let(NativeEngine::stop)
         token = null
         ConnectionState.update { ConnectionState.Value() }

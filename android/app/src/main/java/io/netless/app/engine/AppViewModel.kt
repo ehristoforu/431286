@@ -46,6 +46,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var vpnDns1 by mutableStateOf(prefs.getString("vpn_dns1", "1.1.1.1") ?: "1.1.1.1")
     var vpnDns2 by mutableStateOf(prefs.getString("vpn_dns2", "9.9.9.9") ?: "9.9.9.9")
     var autoStart by mutableStateOf(prefs.getBoolean("auto_start", false))
+    var autoTg by mutableStateOf(prefs.getBoolean("auto_tg", true))
+    var autoDns by mutableStateOf(prefs.getBoolean("auto_dns", true))
+    var vkHashes by mutableStateOf(prefs.getString("vk_hashes", "") ?: "")
+    var vkToken by mutableStateOf(prefs.getString("vk_token", "") ?: "")
+    var workers by mutableStateOf(prefs.getString("workers", "18") ?: "18")
     var dpiSplitOffset by mutableStateOf(prefs.getString("dpi_split_offset", "") ?: "")
     var dpiRepeats by mutableStateOf(prefs.getInt("dpi_repeats", 0))
     var dpiSeqOverlap by mutableStateOf(prefs.getInt("dpi_seq_overlap", 0))
@@ -115,6 +120,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .putString("vpn_dns1", vpnDns1)
             .putString("vpn_dns2", vpnDns2)
             .putBoolean("auto_start", autoStart)
+            .putBoolean("auto_tg", autoTg)
+            .putBoolean("auto_dns", autoDns)
+            .putString("vk_hashes", vkHashes)
+            .putString("vk_token", vkToken)
+            .putString("workers", workers)
             .putString("dpi_split_offset", dpiSplitOffset)
             .putInt("dpi_repeats", dpiRepeats)
             .putInt("dpi_seq_overlap", dpiSeqOverlap)
@@ -285,10 +295,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 lteServer = profile.host
                 ltePort = profile.port.takeIf { it > 0 }?.toString() ?: ltePort
                 ltePassword = profile.password
+                if (profile.kind == "qwdtt") {
+                    profile.extra.split(';').forEach { part ->
+                        when {
+                            part.startsWith("hashes=") -> vkHashes = part.removePrefix("hashes=")
+                            part.startsWith("workers=") -> workers = part.removePrefix("workers=")
+                        }
+                    }
+                }
                 lteProfile = when (profile.kind) {
                     "wdtt", "wireguard" -> "wdtt"
-                    "qwdtt" -> "csqtt"
-                    "csqtt" -> "csqtt"
+                    "qwdtt", "csqtt" -> "csqtt"
                     else -> "openflux"
                 }
             }

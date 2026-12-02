@@ -15,6 +15,7 @@ import io.netless.app.MainActivity
 import io.netless.app.engine.ConnectionState
 import io.netless.app.engine.DpiConfig
 import io.netless.app.engine.EngineLog
+import io.netless.app.engine.Extras
 import io.netless.app.engine.NativeEngine
 import java.io.File
 
@@ -26,6 +27,7 @@ import java.io.File
 class NetlessVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var token: String? = null
+    private var extras: List<String> = emptyList()
     private var configFile: File? = null
 
     override fun onCreate() {
@@ -110,6 +112,7 @@ class NetlessVpnService : VpnService() {
         if (!TProxyService.TProxyStartService(config.absolutePath, tun!!.fd)) {
             throw IllegalStateException("hev-socks5-tunnel refused to start")
         }
+        extras = Extras.start(this)
         EngineLog.add("VPN established: 10.111.0.2, DNS $dns1/$dns2")
         ConnectionState.update {
             it.copy(
@@ -134,6 +137,8 @@ class NetlessVpnService : VpnService() {
         runCatching { TProxyService.TProxyStopService() }
         runCatching { tun?.close() }
         tun = null
+        Extras.stop(extras)
+        extras = emptyList()
         token?.let(NativeEngine::stop)
         token = null
         configFile?.delete()
@@ -147,6 +152,8 @@ class NetlessVpnService : VpnService() {
     override fun onDestroy() {
         runCatching { TProxyService.TProxyStopService() }
         runCatching { tun?.close() }
+        Extras.stop(extras)
+        extras = emptyList()
         token?.let(NativeEngine::stop)
         token = null
         ConnectionState.update { ConnectionState.Value() }
